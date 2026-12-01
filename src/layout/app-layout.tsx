@@ -1,8 +1,8 @@
-import { Suspense, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import {
   Activity, BadgeCheck, Bell, Loader2, Briefcase, ClipboardList, CreditCard, Flag, LayoutDashboard, LogOut, MapPin, Menu, Monitor, Moon, ScrollText,
-  HeartPulse, Settings, Shield, Star, Sun, Trophy, UserCog, Users, type LucideIcon,
+  HeartPulse, Settings, Shield, Star, Sun, Trophy, UserCog, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '@/auth/use-auth'
 import { useTheme } from '@/components/use-theme'
@@ -55,6 +55,33 @@ export default function AppLayout() {
   const { user, can, signOut } = useAuth()
   const { theme, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
+  const drawer = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const media = window.matchMedia('(min-width: 1024px)')
+    const onResize = () => { if (media.matches) setOpen(false) }
+    onResize()
+    if (!media.matches) document.getElementById('close-admin-menu')?.focus()
+    media.addEventListener('change', onResize)
+    const previousOverflow = document.body.style.overflow
+    if (!media.matches) document.body.style.overflow = 'hidden'
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false)
+      if (event.key !== 'Tab') return
+      const elements = drawer.current?.querySelectorAll<HTMLElement>('button, a[href]')
+      if (!elements?.length) return
+      const first = elements[0], last = elements[elements.length - 1]
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      media.removeEventListener('change', onResize)
+      document.removeEventListener('keydown', onKeyDown)
+      if (!media.matches) document.getElementById('open-admin-menu')?.focus()
+    }
+  }, [open])
   const nextTheme = { light: 'dark', dark: 'system', system: 'light' } as const
   const ThemeIcon = { light: Sun, dark: Moon, system: Monitor }[theme]
 
@@ -62,9 +89,14 @@ export default function AppLayout() {
     <div className="flex min-h-screen">
       {open && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setOpen(false)} />}
       <aside
+        ref={drawer}
+        id="admin-navigation"
+        role={open ? 'dialog' : undefined}
+        aria-modal={open || undefined}
+        aria-label={open ? 'Navigation' : undefined}
         className={cn(
           'fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-sidebar text-sidebar-foreground transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0',
-          open ? 'translate-x-0' : '-translate-x-full',
+          open ? 'visible translate-x-0' : 'invisible -translate-x-full lg:visible',
         )}
       >
         <div className="flex h-16 items-center gap-3 border-b border-white/10 px-5">
@@ -73,6 +105,7 @@ export default function AppLayout() {
             <p className="font-semibold text-white">PlayerHaat</p>
             <p className="text-[11px] uppercase tracking-widest text-sidebar-foreground/60">Admin</p>
           </div>
+          {open && <Button id="close-admin-menu" variant="ghost" size="icon" className="ml-auto lg:hidden" aria-label="Close menu" onClick={() => setOpen(false)}><X className="h-5 w-5" /></Button>}
         </div>
         <nav className="flex-1 space-y-5 overflow-y-auto p-3" aria-label="Main">
           {NAV.map((g) => {
@@ -108,9 +141,9 @@ export default function AppLayout() {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col" inert={open || undefined}>
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-background/80 px-4 backdrop-blur lg:px-8">
-          <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></Button>
+          <Button id="open-admin-menu" variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu" aria-expanded={open} aria-controls="admin-navigation" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></Button>
           <div className="flex-1" />
           <Button id="theme-toggle" variant="ghost" size="icon" aria-label={`Theme: ${theme}`} title={`Theme: ${theme}`} onClick={() => setTheme(nextTheme[theme])}>
             <ThemeIcon className="h-4 w-4" />

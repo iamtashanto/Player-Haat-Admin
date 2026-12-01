@@ -9,14 +9,14 @@ export interface Column<T> { header: string; cell: (row: T) => ReactNode; classN
 
 /** A table over a cursor-paginated list, with loading, empty and error states and "load more". */
 export function PagedTable<T extends { id: string }>({
-  columns, items, loading, fetching, error, hasMore, loadingMore, onLoadMore, onRetry, empty = 'Nothing here.', onRowClick,
+  columns, items, loading, fetching, error, hasMore, loadingMore, onLoadMore, onRetry, empty = 'Nothing here.', onRowClick, renderMobile,
 }: {
   columns: Column<T>[]; items: T[]; loading: boolean; fetching?: boolean; error: ApiError | null; hasMore: boolean; loadingMore: boolean
-  onLoadMore: () => void; onRetry: () => void; empty?: string; onRowClick?: (row: T) => void
+  onLoadMore: () => void; onRetry: () => void; empty?: string; onRowClick?: (row: T) => void; renderMobile?: (row: T) => ReactNode
 }) {
   return (
     <Card className="overflow-hidden">
-      <div className={cn('overflow-x-auto transition-opacity', fetching && !loading && 'opacity-60')}>
+      <div className={cn('overflow-x-auto transition-opacity', renderMobile && 'hidden lg:block', fetching && !loading && 'opacity-60')}>
         <table className="w-full text-left text-sm">
           <thead className="border-b bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
             <tr>{columns.map((c) => <th key={c.header} className={cn('px-4 py-3 font-medium', c.className)}>{c.header}</th>)}</tr>
@@ -30,6 +30,11 @@ export function PagedTable<T extends { id: string }>({
           </tbody>
         </table>
       </div>
+      {renderMobile && items.length > 0 && (
+        <ul className={cn('divide-y transition-opacity lg:hidden', fetching && !loading && 'opacity-60')}>
+          {items.map((row) => <li key={row.id} className="p-4">{renderMobile(row)}</li>)}
+        </ul>
+      )}
       {loading && <div className="grid place-items-center p-10"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>}
       {error && !loading && (
         <div className="p-8 text-center">

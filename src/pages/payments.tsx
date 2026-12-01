@@ -9,7 +9,7 @@ import { Dialog, ReasonDialog } from '@/components/ui/dialog'
 import { Card, Input, Label } from '@/components/ui/form'
 import { useAuth } from '@/auth/use-auth'
 import { api } from '@/lib/api'
-import { useAction, usePaged } from '@/lib/queries'
+import { errorMessage, useAction, usePaged } from '@/lib/queries'
 import { ago, fmtMoney, fmtNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { PageHeader } from '@/pages/shared'
@@ -30,21 +30,46 @@ function PaymentsTab() {
   const approveIt = useAction((id: string) => api.post(`/admin/payments/${id}/approve`), { success: 'Approved — credits added', ...done })
   const rejectIt = useAction((v: { id: string; note: string }) => api.post(`/admin/payments/${v.id}/reject`, { note: v.note }), { success: 'Rejected', ...done })
 
+  const actions = (p: Payment) => p.status === 'SUBMITTED' && can('payments.review') && (
+    <div className="flex flex-wrap justify-end gap-2">
+      <Button variant="outline" size="sm" onClick={() => setReject(p)}>Reject</Button>
+      <Button size="sm" onClick={() => { approveIt.reset(); setApprove(p) }}>Approve</Button>
+    </div>
+  )
+
   const columns: Column<Payment>[] = [
     { header: 'Customer', cell: (p) => <div><Link to={`/users/${p.user.id}`} className="font-medium hover:underline">{p.user.name}</Link><p className="text-xs text-muted-foreground">{p.user.phone ?? p.user.email ?? '—'}</p></div> },
     { header: 'Order', cell: (p) => <div><p className="font-medium">{fmtMoney(p.amountBdt)} <span className="font-normal text-muted-foreground">· {fmtNumber(p.credits)} credits</span></p><p className="text-xs text-muted-foreground">{p.packCode} · {ago(p.createdAt)}</p></div> },
     { header: 'Paid with', cell: (p) => <div><Badge>{p.method.charAt(0) + p.method.slice(1).toLowerCase()}</Badge><p className="mt-1 font-mono text-xs">{p.trxId ?? 'no transaction id yet'}</p>{p.senderNumber && <p className="text-xs text-muted-foreground">from {p.senderNumber}</p>}</div> },
     { header: 'Status', cell: (p) => <div><StatusBadge status={p.status} />{p.reviewNote && <p className="mt-1 max-w-[14rem] text-xs text-muted-foreground">{p.reviewNote}</p>}</div> },
-    { header: '', className: 'text-right', cell: (p) => p.status === 'SUBMITTED' && can('payments.review') && <div className="flex justify-end gap-2"><Button variant="outline" size="sm" onClick={() => setReject(p)}>Reject</Button><Button size="sm" onClick={() => setApprove(p)}>Approve</Button></div> },
+    { header: 'Actions', className: 'text-right', cell: actions },
   ]
   return (
     <>
       <Toolbar>
         <FilterSelect label="Status" value={status} onChange={setStatus} options={[['SUBMITTED', 'Waiting for me'], ['PENDING', 'Not paid yet'], ['PAID', 'Approved'], ['REJECTED', 'Rejected'], ['ALL', 'All']]} />
       </Toolbar>
-      <PagedTable columns={columns} items={list.items} loading={list.loading} fetching={list.fetching} error={list.error} hasMore={!!list.hasMore} loadingMore={list.loadingMore} onLoadMore={list.loadMore} onRetry={list.reload} empty={status === 'SUBMITTED' ? 'No payments are waiting.' : 'Nothing here.'} />
+      <PagedTable columns={columns} items={list.items} loading={list.loading} fetching={list.fetching} error={list.error} hasMore={!!list.hasMore} loadingMore={list.loadingMore} onLoadMore={list.loadMore} onRetry={list.reload} empty={status === 'SUBMITTED' ? 'No payments are waiting.' : 'Nothing here.'} renderMobile={(p) => (
+        <article className="space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 break-words">
+              <Link to={`/users/${p.user.id}`} className="font-semibold hover:underline">{p.user.name}</Link>
+              <p className="text-xs text-muted-foreground">{p.user.phone ?? p.user.email ?? '—'}</p>
+            </div>
+            <StatusBadge status={p.status} />
+          </div>
+          <p className="text-sm">{fmtMoney(p.amountBdt)} · {fmtNumber(p.credits)} credits</p>
+          <div className="text-xs text-muted-foreground">
+            <p className="break-words">{p.method} · <span className="font-mono">{p.trxId ?? 'No transaction ID'}</span></p>
+            {p.senderNumber && <p>From {p.senderNumber}</p>}
+            <p>{p.packCode} · {ago(p.createdAt)}</p>
+            {p.reviewNote && <p className="mt-1 break-words">{p.reviewNote}</p>}
+          </div>
+          {actions(p)}
+        </article>
+      )} />
 
-      <Dialog open={approve !== null} onClose={() => setApprove(null)} title="Approve this payment?" description="Compare the transaction ID and amount with your bKash / Nagad / Rocket statement first. Credits are added once and can't be added twice.">
+      <Dialog open={approve !== null} onClose={() => { if (!approveIt.isPending) setApprove(null) }} title="Approve this payment?" description="Compare the transaction ID and amount with your bKash / Nagad / Rocket statement first. Credits are added once and can't be added twice.">
         {approve && (
           <div className="space-y-4">
             <dl className="grid grid-cols-2 gap-2 rounded-lg bg-muted p-3 text-sm">
@@ -54,9 +79,12 @@ function PaymentsTab() {
               <dt className="text-muted-foreground">Sent from</dt><dd>{approve.senderNumber}</dd>
               <dt className="text-muted-foreground">Credits</dt><dd>{fmtNumber(approve.credits)} to {approve.user.name}</dd>
             </dl>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setApprove(null)}>Cancel</Button>
-              <Button disabled={approveIt.isPending} onClick={async () => { await approveIt.mutateAsync(approve.id).catch(() => undefined); setApprove(null) }}>Add {fmtNumber(approve.credits)} credits</Button>
+            {approveIt.error && <p role="alert" className="rounded-lg bg-muted p-3 text-sm text-destructive">{errorMessage(approveIt.error)}</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="outline" disabled={approveIt.isPending} onClick={() => setApprove(null)}>Cancel</Button>
+              <Button disabled={approveIt.isPending} onClick={() => approveIt.mutate(approve.id, { onSuccess: () => setApprove(null) })}>
+                {approveIt.isPending ? 'Approving…' : approveIt.error ? 'Retry approval' : `Add ${fmtNumber(approve.credits)} credits`}
+              </Button>
             </div>
           </div>
         )}
