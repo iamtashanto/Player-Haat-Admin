@@ -6,7 +6,7 @@ Internal Super Admin dashboard (React + TypeScript + Tailwind v4 + TanStack Quer
 
 ```bash
 pnpm install
-cp .env.example .env     # optional in dev
+cp .env.example .env.development.local     # optional in dev
 pnpm dev                 # http://localhost:5174  (proxies /api -> http://localhost:4000)
 pnpm test                # unit tests
 pnpm build               # type-check + production bundle
@@ -28,8 +28,12 @@ A locked-out admin can have their 2FA reset directly in the database (`totpSecre
 
 ## Deploying
 
-Build with `pnpm build` and host `dist/` on its own origin. Add that origin to the API's `CORS_ORIGINS`
-(credentials are allowed) and serve everything over HTTPS so the refresh cookie is `Secure`.
+Build with `pnpm build` and serve `dist/` over HTTPS. Configure the host to serve
+`index.html` for direct visits to dashboard routes. The default API path is `/api/v1`.
+Proxy that path to the API, or set `VITE_API_URL` to its public HTTPS URL at build time.
+For a separate API origin, keep the admin and API on the same site for the refresh cookie
+and add the admin origin to the API's `CORS_ORIGINS`. For the same-origin VPS setup, use
+[`deploy/nginx/playerhaat-admin.conf`](deploy/nginx/playerhaat-admin.conf) and run `nginx -t` before reloading.
 
 ## Security notes
 

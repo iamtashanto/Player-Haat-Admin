@@ -34,8 +34,15 @@ test('a disputed no-show: the queue shows it, removing it is audit-logged and sh
   await expect(row).toBeVisible();
   await expect(row.getByText(/no-show strike/i)).toBeVisible();
   await page.screenshot({ path: 'e2e/screenshots/ratings-disputes.png' });
-  await row.getByRole('button', { name: /remove it/i }).click();
-  await page.getByRole('textbox').last().fill('Player has a photo at the ground; organiser confused two players');
+  const remove = row.getByRole('button', { name: /remove it/i });
+  await remove.click();
+  await page.keyboard.press('Escape');
+  await expect(remove).toBeFocused();
+  await remove.click();
+  const reason = page.getByRole('dialog').getByRole('textbox');
+  await reason.pressSequentially('Review');
+  await expect(reason).toBeFocused();
+  await reason.fill('Player has a photo at the ground; organiser confused two players');
   await page.getByRole('button', { name: /^remove$/i }).click();
   await expect(page.getByText(/dispute resolved/i)).toBeVisible();
   await expect(row).toHaveCount(0); // it left the "waiting" filter

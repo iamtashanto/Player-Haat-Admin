@@ -1,35 +1,44 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Loader2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/form'
 
 /** A modal: Escape and the backdrop close it, focus moves inside, and the page behind stops scrolling. */
 export function Dialog({ open, onClose, title, description, children, wide }: { open: boolean; onClose: () => void; title: string; description?: string; children: ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
+  const descriptionId = useId()
+  useLayoutEffect(() => {
+    const dialog = ref.current
+    if (!open || !dialog) return
+    const previous = document.activeElement
+    const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    ref.current?.focus()
+    dialog.showModal()
     return () => {
-      window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prev
+      dialog.close()
+      document.body.style.overflow = overflow
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus()
     }
-  }, [open, onClose])
-  if (!open) return null
+  }, [open])
+
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-4">
-      <div className="absolute inset-0 animate-fade-up bg-black/50" onClick={onClose} aria-hidden />
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} className={`animate-fade-up relative max-h-[90vh] w-full overflow-y-auto rounded-xl border bg-card p-6 shadow-xl outline-none ${wide ? 'max-w-2xl' : 'max-w-md'}`}>
-        <button className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted" onClick={onClose} aria-label="Close"><X className="h-4 w-4" /></button>
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      aria-describedby={description ? descriptionId : undefined}
+      onCancel={(event) => { event.preventDefault(); onClose() }}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
+      className="fixed inset-0 m-auto max-h-[90vh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl border bg-card text-card-foreground shadow-xl backdrop:bg-black/50"
+      style={{ maxWidth: wide ? '42rem' : '28rem' }}
+    >
+      {open && <div className="p-6">
+        <button type="button" className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-muted" onClick={onClose} aria-label="Close"><X className="h-4 w-4" /></button>
         <h2 id={titleId} className="pr-8 text-lg font-semibold">{title}</h2>
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+        {description && <p id={descriptionId} className="mt-1 text-sm text-muted-foreground">{description}</p>}
         <div className="mt-4">{children}</div>
-      </div>
-    </div>
+      </div>}
+    </dialog>
   )
 }
 

@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { FilterSelect, Toolbar } from '@/components/data/filters'
 import { PagedTable, type Column } from '@/components/data/paged-table'
 import { Badge, StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, ReasonDialog } from '@/components/ui/dialog'
-import { useAuth } from '@/auth/auth-context'
+import { useAuth } from '@/auth/use-auth'
 import { api } from '@/lib/api'
 import { useAction, usePaged } from '@/lib/queries'
 import { ago, fmtDateTime, humanize } from '@/lib/format'
@@ -33,12 +33,16 @@ function Transcript({ conversationId }: { conversationId: string }) {
 
 export default function ReportsPage() {
   const { can } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const targetType = params.get('targetType') ?? ''
+  const [visibility, setVisibility] = useState<boolean | null>(null)
   const [status, setStatus] = useState('OPEN')
   const [openId, setOpenId] = useState<string | null>(null)
   const [outcome, setOutcome] = useState<'RESOLVED' | 'DISMISSED' | null>(null)
-  const list = usePaged<Report>('/admin/reports', { status })
+  const list = usePaged<Report>('/admin/reports', { status, targetType })
   const detail = useQuery({ queryKey: ['report', openId], queryFn: async () => (await api.get<ReportDetail>(`/admin/reports/${openId}`)).data, enabled: openId !== null })
   const resolve = useAction((v: { outcome: 'RESOLVED' | 'DISMISSED'; resolution: string }) => api.post(`/admin/reports/${openId}/resolve`, v), { success: 'Report closed', invalidate: [['paged'], ['report'], ['stats']] })
+  const moderate = useAction((input: { hidden: boolean; reason: string }) => api.post(`/admin/reports/${openId}/competition-visibility`, input), { success: 'Visibility updated', invalidate: [['report'], ['paged']] })
   const d = detail.data
 
   const columns: Column<Report>[] = [
@@ -50,7 +54,7 @@ export default function ReportsPage() {
   return (
     <div className="animate-fade-up">
       <PageHeader title="Reports" description="What people flagged. Open one to see what it points at and its history, then act on the target and close the report." />
-      <Toolbar><FilterSelect label="Status" value={status} onChange={setStatus} options={[['OPEN', 'Open (oldest first)'], ['RESOLVED', 'Resolved'], ['DISMISSED', 'Dismissed'], ['ALL', 'All']]} /></Toolbar>
+      <Toolbar><FilterSelect label="Status" value={status} onChange={setStatus} options={[['OPEN', 'Open (oldest first)'], ['RESOLVED', 'Resolved'], ['DISMISSED', 'Dismissed'], ['ALL', 'All']]} /><FilterSelect label="Content type" value={targetType} onChange={(value) => setParams(value ? { targetType: value } : {})} options={[['', 'All content'], ['TOURNAMENT', 'Tournaments'], ['TEAM_CHALLENGE', 'Team challenges'], ['CONVERSATION', 'Conversations'], ['PLAYER_PROFILE', 'Player profiles'], ['REQUEST', 'Requests'], ['TEAM', 'Teams'], ['RATING', 'Ratings'], ['USER', 'Accounts']]} /></Toolbar>
       <PagedTable columns={columns} items={list.items} loading={list.loading} fetching={list.fetching} error={list.error} hasMore={!!list.hasMore} loadingMore={list.loadingMore} onLoadMore={list.loadMore} onRetry={list.reload} onRowClick={(r) => setOpenId(r.id)} empty="No reports." />
 
       <Dialog open={openId !== null} onClose={() => setOpenId(null)} title="Report" wide>
@@ -68,6 +72,9 @@ export default function ReportsPage() {
               )}
               {d.target && typeof d.target.userId === 'string' && <Link className="mt-2 inline-block text-primary hover:underline" to={`/users/${d.target.userId}`}>Open the account to act on it →</Link>}
             </div>
+            {typeof d.target?.hiddenByAdmin === 'boolean' && (d.targetType === 'TOURNAMENT' || d.targetType === 'TEAM_CHALLENGE') && can('reports.resolve') && (
+              <Button variant="outline" onClick={() => setVisibility(!d.target?.hiddenByAdmin)}>{d.target.hiddenByAdmin ? 'Restore content' : 'Hide content'}</Button>
+            )}
             {d.targetType === 'CONVERSATION' && <Transcript conversationId={d.targetId} />}
             {d.history.length > 0 && <div><p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Earlier admin actions on this</p><ul className="space-y-1">{d.history.map((h) => <li key={h.id}>{humanize(h.action)} · {ago(h.createdAt)}{h.reason ? ` — ${h.reason}` : ''}</li>)}</ul></div>}
             {d.status === 'OPEN' && can('reports.resolve') && (
@@ -80,6 +87,7 @@ export default function ReportsPage() {
           </div>
         )}
       </Dialog>
+      <ReasonDialog open={visibility !== null} onClose={() => setVisibility(null)} title={visibility ? 'Hide this content' : 'Restore this content'} destructive={visibility === true} onConfirm={(reason) => moderate.mutateAsync({ hidden: visibility!, reason })} />
       <ReasonDialog open={outcome !== null} onClose={() => setOutcome(null)} title={outcome === 'RESOLVED' ? 'Resolve this report' : 'Dismiss this report'} description="This only records the outcome. Hide, suspend or ban separately if the target needs it." label="What was decided" confirmLabel={outcome === 'RESOLVED' ? 'Resolve' : 'Dismiss'} onConfirm={(resolution) => resolve.mutateAsync({ outcome: outcome!, resolution })} />
     </div>
   )

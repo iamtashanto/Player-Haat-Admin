@@ -1,31 +1,23 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { refreshAccessToken, setUnauthorizedHandler, tokenStore } from '@/lib/api'
-import { can, type Permission } from '@/lib/permissions'
+import { ApiError, refreshAccessToken, setUnauthorizedHandler, tokenStore } from '@/lib/api'
+import { can } from '@/lib/permissions'
 import { fetchMe, serverLogout, type AdminUser } from './auth-api'
+import { AuthContext, type AuthState, type Status } from './use-auth'
 
 /** Auto sign-out after this long without any interaction. */
-export const IDLE_TIMEOUT_MS = 15 * 60 * 1000
+const IDLE_TIMEOUT_MS = 15 * 60 * 1000
 const ACTIVITY_EVENTS = ['mousedown', 'keydown', 'touchstart', 'scroll'] as const
-
-type Status = 'loading' | 'anonymous' | 'authenticated'
-
-interface AuthState {
-  status: Status
-  user: AdminUser | null
-  /** Called once the API has issued an access token (after password + TOTP). */
-  completeSignIn: (accessToken: string) => Promise<void>
-  signOut: (reason?: 'idle' | 'manual') => Promise<void>
-  can: (permission: Permission) => boolean
-  signedOutReason: 'idle' | null
-}
-
-const Ctx = createContext<AuthState | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading')
   const [user, setUser] = useState<AdminUser | null>(null)
   const [signedOutReason, setReason] = useState<'idle' | null>(null)
+  const [restoreAttempt, setRestoreAttempt] = useState(0)
+  const retryRestore = useCallback(() => {
+    setStatus('loading')
+    setRestoreAttempt((attempt) => attempt + 1)
+  }, [])
   const qc = useQueryClient()
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
@@ -62,23 +54,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true
     ;(async () => {
-      const token = await refreshAccessToken()
-      if (!alive) return
-      if (!token) return setStatus('anonymous')
       try {
+        const token = tokenStore.get() ?? await refreshAccessToken()
+        if (!alive) return
+        if (!token) return setStatus('anonymous')
         const me = await fetchMe()
         if (alive) {
           setUser(me)
           setStatus('authenticated')
         }
-      } catch {
-        if (alive) clear()
+      } catch (error) {
+        if (!alive) return
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) clear()
+        else setStatus('unreachable')
       }
     })()
     return () => {
       alive = false
     }
-  }, [clear])
+  }, [clear, restoreAttempt])
 
   // A 401 that refresh could not fix means the session is gone.
   useEffect(() => {
@@ -102,14 +96,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [status, signOut])
 
   const value = useMemo<AuthState>(
-    () => ({ status, user, completeSignIn, signOut, signedOutReason, can: (p) => can(user?.role, p) }),
-    [status, user, completeSignIn, signOut, signedOutReason],
+    () => ({ status, user, retryRestore, completeSignIn, signOut, signedOutReason, can: (p) => can(user?.role, p) }),
+    [status, user, retryRestore, completeSignIn, signOut, signedOutReason],
   )
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
-}
-
-export function useAuth() {
-  const v = useContext(Ctx)
-  if (!v) throw new Error('useAuth must be used inside <AuthProvider>')
-  return v
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

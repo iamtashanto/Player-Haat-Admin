@@ -4,7 +4,7 @@
  *  - Refresh token is an httpOnly Secure cookie set by the API; we only ever call /auth/refresh.
  *  - Success envelope is `{ data, meta }`, errors are `{ error: { code, message, details } }`.
  */
-const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '/api/v1'
+const BASE = import.meta.env.VITE_API_URL?.trim().replace(/\/$/, '') || '/api/v1'
 
 export class ApiError extends Error {
   status: number
@@ -73,19 +73,16 @@ async function parse<T>(res: Response): Promise<ApiResult<T>> {
  */
 export function refreshAccessToken(): Promise<string | null> {
   const exchange = async (): Promise<string | null> => {
-    try {
-      const res = await fetch(buildUrl('/admin/auth/refresh'), { method: 'POST', credentials: 'include' })
-      if (!res.ok) return null
-      const { data } = await parse<{ accessToken: string }>(res)
-      accessToken = data.accessToken
-      return accessToken
-    } catch {
-      return null
-    } finally {
-      refreshing = null
-    }
+    const res = await fetch(buildUrl('/admin/auth/refresh'), { method: 'POST', credentials: 'include' })
+    if (res.status === 401 || res.status === 403) return null
+    const { data } = await parse<{ accessToken: string }>(res)
+    if (!data?.accessToken) throw new ApiError(502, 'INVALID_SESSION_RESPONSE', 'Could not restore the session.')
+    accessToken = data.accessToken
+    return accessToken
   }
-  refreshing ??= typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request('playerhaat-admin-refresh', exchange) : exchange()
+  refreshing ??= (typeof navigator !== 'undefined' && navigator.locks
+    ? navigator.locks.request('playerhaat-admin-refresh', exchange)
+    : exchange()).finally(() => { refreshing = null })
   return refreshing
 }
 
@@ -102,18 +99,19 @@ async function send(path: string, opts: RequestOptions) {
   })
 }
 
+async function sendWithSession(path: string, opts: RequestOptions) {
+  const sentToken = accessToken
+  const response = await send(path, opts)
+  if (response.status !== 401 || opts.anonymous || opts.signal?.aborted) return response
+  if (accessToken && accessToken !== sentToken) return send(path, opts)
+  if (await refreshAccessToken()) return send(path, opts)
+  accessToken = null
+  onUnauthorized?.()
+  return response
+}
+
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<ApiResult<T>> {
-  let res = await send(path, opts)
-  if (res.status === 401 && !opts.anonymous) {
-    const fresh = await refreshAccessToken()
-    if (!fresh) {
-      accessToken = null
-      onUnauthorized?.()
-      return parse<T>(res)
-    }
-    res = await send(path, opts)
-  }
-  return parse<T>(res)
+  return parse<T>(await sendWithSession(path, opts))
 }
 
 export const api = {
@@ -125,10 +123,7 @@ export const api = {
 
 /** A protected binary (a verification document) with the admin session; every call is audit-logged by the API. */
 export async function fetchBlob(path: string): Promise<Blob> {
-  let res = await send(path, {})
-  if (res.status === 401) {
-    if (await refreshAccessToken()) res = await send(path, {})
-  }
+  const res = await sendWithSession(path, {})
   if (!res.ok) throw new ApiError(res.status, 'REQUEST_FAILED', 'Could not load the document')
   return res.blob()
 }

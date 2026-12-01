@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import {
-  Activity, BadgeCheck, Bell, Briefcase, ClipboardList, CreditCard, Flag, LayoutDashboard, LogOut, MapPin, Menu, Monitor, Moon, ScrollText,
+  Activity, BadgeCheck, Bell, Loader2, Briefcase, ClipboardList, CreditCard, Flag, LayoutDashboard, LogOut, MapPin, Menu, Monitor, Moon, ScrollText,
   HeartPulse, Settings, Shield, Star, Sun, Trophy, UserCog, Users, type LucideIcon,
 } from 'lucide-react'
-import { useAuth } from '@/auth/auth-context'
-import { useTheme } from '@/components/theme-provider'
+import { useAuth } from '@/auth/use-auth'
+import { useTheme } from '@/components/use-theme'
 import { Button } from '@/components/ui/button'
 import type { Permission } from '@/lib/permissions'
 import { cn } from '@/lib/utils'
@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 interface NavItem { to: string; label: string; icon: LucideIcon; permission: Permission }
 interface NavGroup { title: string; items: NavItem[] }
 
-export const NAV: NavGroup[] = [
+const NAV: NavGroup[] = [
   { title: 'Overview', items: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.view' }] },
   {
     title: 'People',
@@ -122,7 +122,7 @@ export default function AppLayout() {
           <Button id="sign-out" variant="outline" size="sm" onClick={() => void signOut()}><LogOut className="h-3.5 w-3.5" /> Sign out</Button>
         </header>
         <main className="flex-1 p-4 lg:p-8">
-          <Outlet />
+          <Suspense fallback={<div className="grid min-h-40 place-items-center"><Loader2 className="h-5 w-5 animate-spin text-primary" aria-label="Loading page" /></div>}><Outlet /></Suspense>
         </main>
       </div>
     </div>

@@ -1,33 +1,40 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
-import type { ReactNode } from 'react'
-import { useAuth } from '@/auth/auth-context'
+import { lazy, Suspense, type ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import { useAuth } from '@/auth/use-auth'
 import AppLayout from '@/layout/app-layout'
-import LoginPage from '@/pages/login'
-import AccountPage from '@/pages/account'
 import { NotFound } from '@/pages/shared'
-import { DashboardHome } from '@/pages/dashboard'
-import UsersPage from '@/pages/users'
-import UserDetailPage from '@/pages/user-detail'
-import ProfilesPage from '@/pages/profiles'
-import RecruitersPage from '@/pages/recruiters'
-import VerificationsPage from '@/pages/verifications'
-import PaymentsPage from '@/pages/payments'
-import RatingsPage from '@/pages/ratings'
-import HealthPage from '@/pages/health'
-import RequestsPage from '@/pages/requests'
-import ReportsPage from '@/pages/reports'
-import SportsPage from '@/pages/sports'
-import LocationsPage from '@/pages/locations'
-import FlagsPage from '@/pages/flags'
-import AnnouncementsPage from '@/pages/announcements'
-import AuditPage from '@/pages/audit'
 import type { Permission } from '@/lib/permissions'
 
+const LoginPage = lazy(() => import('@/pages/login'))
+const AccountPage = lazy(() => import('@/pages/account'))
+const DashboardHome = lazy(() => import('@/pages/dashboard').then((module) => ({ default: module.DashboardHome })))
+const UsersPage = lazy(() => import('@/pages/users'))
+const UserDetailPage = lazy(() => import('@/pages/user-detail'))
+const ProfilesPage = lazy(() => import('@/pages/profiles'))
+const RecruitersPage = lazy(() => import('@/pages/recruiters'))
+const VerificationsPage = lazy(() => import('@/pages/verifications'))
+const PaymentsPage = lazy(() => import('@/pages/payments'))
+const RatingsPage = lazy(() => import('@/pages/ratings'))
+const HealthPage = lazy(() => import('@/pages/health'))
+const RequestsPage = lazy(() => import('@/pages/requests'))
+const ReportsPage = lazy(() => import('@/pages/reports'))
+const SportsPage = lazy(() => import('@/pages/sports'))
+const LocationsPage = lazy(() => import('@/pages/locations'))
+const FlagsPage = lazy(() => import('@/pages/flags'))
+const AnnouncementsPage = lazy(() => import('@/pages/announcements'))
+const AuditPage = lazy(() => import('@/pages/audit'))
+
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { status } = useAuth()
+  const { status, retryRestore } = useAuth()
   const location = useLocation()
   if (status === 'loading') return <div className="grid min-h-screen place-items-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+  if (status === 'unreachable') return (
+    <div className="grid min-h-screen place-items-center p-4 text-center">
+      <div><p role="alert" className="mb-4">Could not connect to restore your session.</p><Button onClick={retryRestore}>Retry</Button></div>
+    </div>
+  )
   if (status === 'anonymous') return <Navigate to="/login" replace state={{ from: location.pathname }} />
   return children
 }
@@ -47,7 +54,7 @@ function RequirePermission({ permission, children }: { permission: Permission; c
 export default function App() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route path="/login" element={<Suspense fallback={<div className="grid min-h-screen place-items-center"><Loader2 className="h-6 w-6 animate-spin text-primary" aria-label="Loading sign-in" /></div>}><LoginPage /></Suspense>} />
       <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route index element={<RequirePermission permission="dashboard.view"><DashboardHome /></RequirePermission>} />
         <Route path="/users" element={<RequirePermission permission="users.view"><UsersPage /></RequirePermission>} />

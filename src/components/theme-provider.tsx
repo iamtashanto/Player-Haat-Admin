@@ -1,9 +1,7 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { ThemeContext, type Theme } from './use-theme'
 
-type Theme = 'light' | 'dark' | 'system'
 const KEY = 'ph-theme'
-
-const Ctx = createContext<{ theme: Theme; setTheme: (t: Theme) => void } | null>(null)
 
 function apply(theme: Theme) {
   const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
@@ -26,11 +24,5 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(KEY, t)
     setThemeState(t)
   }
-  return <Ctx.Provider value={{ theme, setTheme }}>{children}</Ctx.Provider>
-}
-
-export function useTheme() {
-  const v = useContext(Ctx)
-  if (!v) throw new Error('useTheme must be used inside <ThemeProvider>')
-  return v
+  return <ThemeContext.Provider value={{ theme, setTheme }}>{children}</ThemeContext.Provider>
 }
