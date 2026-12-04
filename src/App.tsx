@@ -8,6 +8,7 @@ import { NotFound } from '@/pages/shared'
 import type { Permission } from '@/lib/permissions'
 
 const LoginPage = lazy(() => import('@/pages/login'))
+const TrafficPage = lazy(() => import('@/pages/traffic'))
 const AccountPage = lazy(() => import('@/pages/account'))
 const DashboardHome = lazy(() => import('@/pages/dashboard').then((module) => ({ default: module.DashboardHome })))
 const UsersPage = lazy(() => import('@/pages/users'))
@@ -58,6 +59,7 @@ export default function App() {
       <Route path="/login" element={<Suspense fallback={<div className="grid min-h-screen place-items-center"><Loader2 className="h-6 w-6 animate-spin text-primary" aria-label="Loading sign-in" /></div>}><LoginPage /></Suspense>} />
       <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route index element={<RequirePermission permission="dashboard.view"><DashboardHome /></RequirePermission>} />
+        <Route path="/traffic" element={<RequirePermission permission="dashboard.view"><TrafficPage /></RequirePermission>} />
         <Route path="/users" element={<RequirePermission permission="users.view"><UsersPage /></RequirePermission>} />
         <Route path="/users/:id" element={<RequirePermission permission="users.view"><UserDetailPage /></RequirePermission>} />
         <Route path="/profiles" element={<RequirePermission permission="profiles.view"><ProfilesPage /></RequirePermission>} />

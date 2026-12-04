@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { BadgeCheck, CalendarCheck, Image as ImageIcon, Inbox, RefreshCw, CreditCard, Flag, Loader2, MessagesSquare, UserCheck, UserPlus, Users, type LucideIcon } from 'lucide-react'
+import { BadgeCheck, CalendarCheck, Image as ImageIcon, Inbox, RefreshCw, CreditCard, Flag, MessagesSquare, UserCheck, UserPlus, Users, type LucideIcon } from 'lucide-react'
 import { api } from '@/lib/api'
 import { useAuth } from '@/auth/use-auth'
 import { Card } from '@/components/ui/form'
 import { Button } from '@/components/ui/button'
 import { ago, fmtNumber, humanize } from '@/lib/format'
 import { fmtBytes } from '@/lib/media-url'
-import { PageHeader } from '@/pages/shared'
+import { PageHeader, PageLoading } from '@/pages/shared'
 
 interface Stats {
   summary: {
@@ -63,9 +63,9 @@ export function DashboardHome() {
   const { user, can } = useAuth()
   const media = useQuery({ queryKey: ['media-usage'], queryFn: async () => (await api.get<{ provider: string; usedBytes?: number; quotaBytes?: number; files?: number }>('/admin/media/usage')).data, refetchInterval: 300_000, retry: false })
   const [days, setDays] = useState<7 | 30 | 90>(30)
-  const { data, isPending, isFetching, error, refetch, dataUpdatedAt } = useQuery({ queryKey: ['stats', days], queryFn: async () => (await api.get<Stats>('/admin/stats', { days })).data, refetchInterval: 60_000, placeholderData: (prev) => prev })
+  const { data, isPending, isFetching, error, refetch, dataUpdatedAt } = useQuery({ queryKey: ['stats', days], queryFn: async ({ signal }) => (await api.get<Stats>('/admin/stats', { days }, signal)).data, refetchInterval: 60_000, placeholderData: (prev) => prev })
 
-  if (isPending) return <div role="status" className="flex min-h-[40vh] items-center justify-center gap-2 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin text-primary" /> Loading dashboard…</div>
+  if (isPending) return <PageLoading label="Loading dashboard" />
   if (!data) return <Card className="space-y-3 p-6">
     <h1 className="text-lg font-semibold">Dashboard unavailable</h1>
     <p role="alert" className="text-sm text-destructive">{error?.message ?? 'Could not load the overview.'}</p>

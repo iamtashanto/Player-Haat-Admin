@@ -1,7 +1,8 @@
+import { PageLoading } from '@/pages/shared'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
-  Activity, BadgeCheck, Bell, Inbox, Loader2, Briefcase, ClipboardList, CreditCard, Flag, LayoutDashboard, LogOut, MapPin, Menu, Monitor, Moon, ScrollText,
+  Activity, BadgeCheck, Bell, Inbox, Briefcase, ClipboardList, CreditCard, Flag, LayoutDashboard, LogOut, MapPin, Menu, Monitor, Moon, ScrollText,
   HeartPulse, Settings, Shield, Star, Sun, Trophy, UserCog, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '@/auth/use-auth'
@@ -14,7 +15,7 @@ interface NavItem { to: string; label: string; icon: LucideIcon; permission: Per
 interface NavGroup { title: string; items: NavItem[] }
 
 const NAV: NavGroup[] = [
-  { title: 'Overview', items: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.view' }] },
+  { title: 'Overview', items: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.view' }, { to: '/traffic', label: 'Website traffic', icon: Activity, permission: 'dashboard.view' }] },
   {
     title: 'People',
     items: [
@@ -160,7 +161,7 @@ export default function AppLayout() {
           <Button id="sign-out" variant="outline" size="sm" onClick={() => void signOut()}><LogOut className="h-3.5 w-3.5" /> Sign out</Button>
         </header>
         <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 lg:p-8">
-          <Suspense fallback={<div className="grid min-h-40 place-items-center"><Loader2 className="h-5 w-5 animate-spin text-primary" aria-label="Loading page" /></div>}><Outlet /></Suspense>
+          <Suspense fallback={<PageLoading />}><Outlet /></Suspense>
         </main>
       </div>
     </div>
