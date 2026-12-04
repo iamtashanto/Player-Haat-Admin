@@ -19,6 +19,7 @@ const PaymentsPage = lazy(() => import('@/pages/payments'))
 const RatingsPage = lazy(() => import('@/pages/ratings'))
 const HealthPage = lazy(() => import('@/pages/health'))
 const RequestsPage = lazy(() => import('@/pages/requests'))
+const ApplicationsPage = lazy(() => import('@/pages/applications'))
 const ReportsPage = lazy(() => import('@/pages/reports'))
 const SportsPage = lazy(() => import('@/pages/sports'))
 const LocationsPage = lazy(() => import('@/pages/locations'))
@@ -64,6 +65,7 @@ export default function App() {
         <Route path="/verifications" element={<RequirePermission permission="verifications.review"><VerificationsPage /></RequirePermission>} />
         <Route path="/payments" element={<RequirePermission permission="payments.review"><PaymentsPage /></RequirePermission>} />
         <Route path="/requests" element={<RequirePermission permission="requests.view"><RequestsPage /></RequirePermission>} />
+        <Route path="/applications" element={<RequirePermission permission="requests.view"><ApplicationsPage /></RequirePermission>} />
         <Route path="/ratings" element={<RequirePermission permission="reports.view"><RatingsPage /></RequirePermission>} />
         <Route path="/reports" element={<RequirePermission permission="reports.view"><ReportsPage /></RequirePermission>} />
         <Route path="/config/sports" element={<RequirePermission permission="config.sports"><SportsPage /></RequirePermission>} />

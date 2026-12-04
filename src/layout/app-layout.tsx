@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
-  Activity, BadgeCheck, Bell, Loader2, Briefcase, ClipboardList, CreditCard, Flag, LayoutDashboard, LogOut, MapPin, Menu, Monitor, Moon, ScrollText,
+  Activity, BadgeCheck, Bell, Inbox, Loader2, Briefcase, ClipboardList, CreditCard, Flag, LayoutDashboard, LogOut, MapPin, Menu, Monitor, Moon, ScrollText,
   HeartPulse, Settings, Shield, Star, Sun, Trophy, UserCog, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { useAuth } from '@/auth/use-auth'
@@ -34,6 +34,7 @@ const NAV: NavGroup[] = [
     title: 'Moderation',
     items: [
       { to: '/requests', label: 'Requests', icon: ClipboardList, permission: 'requests.view' },
+      { to: '/applications', label: 'Applications', icon: Inbox, permission: 'requests.view' },
       { to: '/reports', label: 'Reports', icon: Flag, permission: 'reports.view' },
       { to: '/ratings', label: 'Ratings & disputes', icon: Star, permission: 'reports.view' },
     ],
@@ -52,6 +53,10 @@ const NAV: NavGroup[] = [
 ]
 
 export default function AppLayout() {
+  const location = useLocation()
+  const activePage = NAV.flatMap((group) => group.items).find(({ to }) =>
+    to === '/' ? location.pathname === '/' : location.pathname === to || location.pathname.startsWith(`${to}/`),
+  )
   const { user, can, signOut } = useAuth()
   const { theme, setTheme } = useTheme()
   const [open, setOpen] = useState(false)
@@ -144,7 +149,7 @@ export default function AppLayout() {
       <div className="flex min-w-0 flex-1 flex-col" inert={open || undefined}>
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-background/80 px-4 backdrop-blur lg:px-8">
           <Button id="open-admin-menu" variant="ghost" size="icon" className="lg:hidden" aria-label="Open menu" aria-expanded={open} aria-controls="admin-navigation" onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></Button>
-          <div className="flex-1" />
+          <p className="min-w-0 flex-1 truncate text-sm font-semibold">{activePage?.label ?? (location.pathname === '/account' ? 'My account' : 'Admin')}</p>
           <Button id="theme-toggle" variant="ghost" size="icon" aria-label={`Theme: ${theme}`} title={`Theme: ${theme}`} onClick={() => setTheme(nextTheme[theme])}>
             <ThemeIcon className="h-4 w-4" />
           </Button>
@@ -154,7 +159,7 @@ export default function AppLayout() {
           </div>
           <Button id="sign-out" variant="outline" size="sm" onClick={() => void signOut()}><LogOut className="h-3.5 w-3.5" /> Sign out</Button>
         </header>
-        <main className="flex-1 p-4 lg:p-8">
+        <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 lg:p-8">
           <Suspense fallback={<div className="grid min-h-40 place-items-center"><Loader2 className="h-5 w-5 animate-spin text-primary" aria-label="Loading page" /></div>}><Outlet /></Suspense>
         </main>
       </div>

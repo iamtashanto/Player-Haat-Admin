@@ -29,7 +29,7 @@ export default function RequestsPage() {
   const columns: Column<Req>[] = [
     { header: 'Request', cell: (r) => <div><p className="font-medium">{r.sport.nameEn} · {r.venueText}</p><p className="text-xs text-muted-foreground">{r.location} · {fmtDateTime(r.matchAt)}</p></div> },
     { header: 'Posted by', cell: (r) => <Link to={`/users/${r.poster.id}`} className="hover:underline">{r.poster.name}</Link> },
-    { header: 'Players', cell: (r) => <span>{r.playersAccepted}/{r.playersNeeded} <span className="text-xs text-muted-foreground">· {r.applicationsCount} applied</span></span> },
+    { header: 'Players', cell: (r) => <span>{r.playersAccepted}/{r.playersNeeded} <Link to={`/applications?requestId=${encodeURIComponent(r.id)}`} className="text-xs text-primary hover:underline">· {r.applicationsCount} applied</Link></span> },
     { header: 'Pay', cell: (r) => (r.isPaid ? <Badge tone="primary">{r.budget.min != null || r.budget.max != null ? `${fmtMoney(r.budget.min)}–${fmtMoney(r.budget.max)}` : 'Paid'}</Badge> : <Badge>Free</Badge>) },
     { header: 'Status', cell: (r) => <div className="flex flex-wrap gap-1"><StatusBadge status={r.status} />{r.isHidden && <Badge tone="danger">Hidden</Badge>}</div> },
     { header: '', className: 'text-right', cell: (r) => can('requests.moderate') && (

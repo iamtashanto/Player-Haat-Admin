@@ -15,7 +15,7 @@ export function PagedTable<T extends { id: string }>({
   onLoadMore: () => void; onRetry: () => void; empty?: string; onRowClick?: (row: T) => void; renderMobile?: (row: T) => ReactNode
 }) {
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden" aria-busy={fetching || loading}>
       <div className={cn('overflow-x-auto transition-opacity', renderMobile && 'hidden lg:block', fetching && !loading && 'opacity-60')}>
         <table className="w-full text-left text-sm">
           <thead className="border-b bg-muted/50 text-xs uppercase tracking-wide text-muted-foreground">
@@ -35,10 +35,10 @@ export function PagedTable<T extends { id: string }>({
           {items.map((row) => <li key={row.id} className="p-4">{renderMobile(row)}</li>)}
         </ul>
       )}
-      {loading && <div className="grid place-items-center p-10"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div>}
+      {loading && <div role="status" className="flex items-center justify-center gap-2 p-10 text-sm text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin text-primary" /> Loading records…</div>}
       {error && !loading && (
         <div className="p-8 text-center">
-          <p className="text-sm text-destructive">{error.message}</p>
+          <p role="alert" className="text-sm text-destructive">{error.message}</p>
           <Button variant="outline" size="sm" className="mt-3" onClick={onRetry}>Try again</Button>
         </div>
       )}

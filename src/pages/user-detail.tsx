@@ -74,10 +74,15 @@ export default function UserDetailPage() {
   const [days, setDays] = useState('')
   const [role, setRole] = useState<'PLAYER' | 'RECRUITER'>('RECRUITER')
   const [delta, setDelta] = useState('10')
+  const [profileVisibility, setProfileVisibility] = useState<'hide' | 'unhide' | null>(null)
   const [mediaTarget, setMediaTarget] = useState<MediaTarget>(null)
 
   const { data: u, isPending, error } = useQuery({ queryKey: ['user', id], queryFn: async () => (await api.get<Detail>(`/admin/users/${id}`)).data })
   const refresh = [['user', id], ['paged']]
+  const updateProfileVisibility = useAction(({ profileId, action, reason }: { profileId: string; action: 'hide' | 'unhide'; reason: string }) =>
+    api.post(`/admin/players/${encodeURIComponent(profileId)}/${action}`, reason ? { reason } : {}),
+    { success: 'Player profile visibility updated', invalidate: [...refresh, ['stats']] },
+  )
   const base = `/admin/users/${id}`
   const suspend = useAction((reason: string) => api.post(`${base}/suspend`, { reason }), { success: 'Account suspended', invalidate: refresh })
   const unsuspend = useAction((reason: string) => api.post(`${base}/unsuspend`, reason ? { reason } : {}), { success: 'Suspension lifted', invalidate: refresh })
@@ -172,6 +177,9 @@ export default function UserDetailPage() {
 
       {u.playerProfile && (
         <Section title="Player profile">
+          {can('profiles.moderate') && <Button variant="outline" size="sm" className="mb-3" onClick={() => setProfileVisibility(u.playerProfile!.hiddenByAdmin ? 'unhide' : 'hide')}>
+            {u.playerProfile.hiddenByAdmin ? 'Remove admin hide' : 'Hide player profile'}
+          </Button>}
           <p className="mb-3 text-sm text-muted-foreground">{u.playerProfile.location} · ★ {u.playerProfile.avgRating.toFixed(1)} ({u.playerProfile.ratingCount}) · {u.playerProfile.noShowCount} no-shows {u.playerProfile.hiddenByAdmin && <Badge tone="danger" className="ml-1">Hidden by admin</Badge>}</p>
           <div className="space-y-2">
             {u.playerProfile.sports.map((s) => (
@@ -201,6 +209,16 @@ export default function UserDetailPage() {
         </Section>
       </div>
 
+      {u.playerProfile && profileVisibility && (
+        <ReasonDialog
+          open onClose={() => setProfileVisibility(null)}
+          title={profileVisibility === 'hide' ? 'Hide this player profile?' : 'Remove the admin hide?'}
+          description={profileVisibility === 'hide' ? 'The player profile is removed from public discovery. The reason is recorded in the audit log.' : 'The player’s own visibility settings will apply again.'}
+          required={profileVisibility === 'hide'} destructive={profileVisibility === 'hide'}
+          confirmLabel={profileVisibility === 'hide' ? 'Hide profile' : 'Remove admin hide'}
+          onConfirm={(reason) => updateProfileVisibility.mutateAsync({ profileId: u.playerProfile!.id, action: profileVisibility, reason })}
+        />
+      )}
       <ReasonDialog
         open={mediaTarget !== null} onClose={() => setMediaTarget(null)} title={mediaTarget?.kind === 'media' ? `Remove this ${mediaTarget.label}?` : `Remove the ${mediaTarget?.kind ?? ''}?`}
         description="The file is deleted from storage and the owner's profile loses it. The reason is saved in the audit log." confirmLabel="Remove" destructive
