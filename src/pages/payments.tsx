@@ -47,7 +47,7 @@ function PaymentsTab() {
   return (
     <>
       <Toolbar>
-        <FilterSelect label="Status" value={status} onChange={setStatus} options={[['SUBMITTED', 'Waiting for me'], ['PENDING', 'Not paid yet'], ['PAID', 'Approved'], ['REJECTED', 'Rejected'], ['ALL', 'All']]} />
+        <FilterSelect label="Status" value={status} onChange={setStatus} options={[['SUBMITTED', 'Waiting for me'], ['PENDING', 'Not paid yet'], ['PAID', 'Approved'], ['REJECTED', 'Rejected'], ['REFUNDS', 'Superchat refunds'], ['ALL', 'All']]} />
       </Toolbar>
       <PagedTable columns={columns} items={list.items} loading={list.loading} fetching={list.fetching} error={list.error} hasMore={!!list.hasMore} loadingMore={list.loadingMore} onLoadMore={list.loadMore} onRetry={list.reload} empty={status === 'SUBMITTED' ? 'No payments are waiting.' : 'Nothing here.'} renderMobile={(p) => (
         <article className="space-y-3">

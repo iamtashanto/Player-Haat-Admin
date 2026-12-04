@@ -3,7 +3,7 @@ name: Admin CI
 on:
   pull_request:
   push:
-    branches: [release/v1]
+    branches: [main, release/v1]
 
 permissions:
   contents: read
