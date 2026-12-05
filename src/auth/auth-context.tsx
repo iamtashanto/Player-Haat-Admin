@@ -96,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [status, signOut])
 
   const value = useMemo<AuthState>(
-    () => ({ status, user, retryRestore, completeSignIn, signOut, signedOutReason, can: (p) => can(user?.role, p) }),
+    () => ({ status, user, retryRestore, completeSignIn, signOut, signedOutReason, can: (p) => user?.staffRole ? user.staffPermissions?.includes(p) === true : can(user?.role, p) }),
     [status, user, retryRestore, completeSignIn, signOut, signedOutReason],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

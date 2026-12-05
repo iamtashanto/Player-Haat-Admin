@@ -1,11 +1,13 @@
 import { api, ApiError, tokenStore } from '@/lib/api'
-import { isDashboardRole } from '@/lib/permissions'
+import { isDashboardRole, type Permission } from '@/lib/permissions'
 
 export interface AdminUser {
   id: string
   name: string
   email: string
   role: string
+  staffRole?: 'ADMIN' | 'MODERATOR' | 'CUSTOM' | null
+  staffPermissions?: Permission[]
 }
 
 /** The server's mandatory-2FA flow: password → challenge → authenticator code (or backup code) → session. */

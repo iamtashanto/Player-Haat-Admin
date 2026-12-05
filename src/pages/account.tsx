@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Copy, KeyRound, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { enableTotp, startTotpSetup, type TotpSetup } from "@/auth/auth-api"
 import { useAuth } from '@/auth/use-auth'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -88,20 +89,69 @@ function BackupCodes() {
   )
 }
 
+type TwoFactorStatus = { required: boolean; enabled: boolean }
+
+function TwoFactor({ status, reload }: { status: TwoFactorStatus; reload: () => void }) {
+  const auth = useAuth()
+  const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const [open, setOpen] = useState(false)
+  const [setup, setSetup] = useState<(TotpSetup & { token: string }) | null>(null)
+  const [backupCodes, setBackupCodes] = useState<string[]>([])
+  const change = useAction(async () => {
+    if (status.enabled) {
+      await api.post('/admin/me/2fa/disable', { password, code })
+      await auth.signOut()
+      return
+    }
+    if (!setup) {
+      const { data } = await api.post<{ challengeToken: string }>('/admin/me/2fa/setup', { password })
+      setSetup({ ...await startTotpSetup(data.challengeToken), token: data.challengeToken })
+      setPassword('')
+      return
+    }
+    const result = await enableTotp(setup.token, code)
+    await auth.completeSignIn(result.accessToken)
+    setBackupCodes(result.backupCodes)
+    reload()
+  }, { success: () => setup ? 'Two-factor enabled' : status.enabled ? 'Two-factor disabled' : 'Authenticator setup ready', invalidate: [] })
+  const close = () => { setOpen(false); setPassword(''); setCode(''); setSetup(null); setBackupCodes([]) }
+  const available = !status.enabled || !status.required
+  return <Card className="space-y-2 p-5">
+    <div className="flex items-center gap-2"><KeyRound className="size-4" /><h2 className="text-sm font-semibold">Two-factor authentication</h2>
+      <Badge tone={status.enabled ? 'success' : 'primary'}>{status.enabled ? 'On' : 'Off'}</Badge></div>
+    <p className="text-sm text-muted-foreground">{status.required ? 'Required by this account’s security policy.' : 'Use a code from your authenticator when signing in.'}</p>
+    {available && <Button variant="outline" size="sm" onClick={() => setOpen(true)}>{status.enabled ? 'Turn off 2FA' : 'Set up 2FA'}</Button>}
+    <Dialog open={open} onClose={change.isPending ? () => undefined : close} title={backupCodes.length ? 'Save your backup codes' : setup ? 'Connect your authenticator' : status.enabled ? 'Turn off two-factor' : 'Confirm your password'}>
+      {backupCodes.length ? <div className="space-y-3">
+        <ul className="grid grid-cols-2 gap-2 rounded-lg bg-muted p-3 font-mono">{backupCodes.map((item) => <li key={item}>{item}</li>)}</ul>
+        <Button onClick={close}>I’ve saved them</Button>
+      </div> : <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); change.mutate() }}>
+        {!setup && <label className="grid gap-1 text-sm">Current password<Input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>}
+        {setup && <p className="break-all text-sm">Enter this setup key in your authenticator app <code className="block rounded bg-muted p-2 select-all">{setup.secret}</code></p>}
+        {(setup || status.enabled) && <label className="grid gap-1 text-sm">Six-digit authenticator code<Input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required maxLength={6} value={code} onChange={(event) => setCode(event.target.value)} /></label>}
+        <Button type="submit" disabled={change.isPending}>{status.enabled ? 'Turn off and sign out' : setup ? 'Verify and enable' : 'Continue'}</Button>
+      </form>}
+    </Dialog>
+  </Card>
+}
+
 export default function AccountPage() {
   const { user } = useAuth()
+  const twoFactor = useQuery({ queryKey: ["two-factor"], queryFn: async ({ signal }) => (await api.get<TwoFactorStatus>("/admin/me/2fa", {}, signal)).data })
   return (
     <div className="animate-fade-up max-w-3xl space-y-4">
       <PageHeader title="My account" />
       <Card className="flex flex-wrap items-center gap-3 p-5">
         <div className="grid h-12 w-12 place-items-center rounded-full bg-accent text-lg font-semibold text-primary">{user?.name.charAt(0).toUpperCase()}</div>
         <div><p className="font-semibold">{user?.name}</p><p className="text-sm text-muted-foreground">{user?.email}</p></div>
-        <Badge tone="primary" className="ml-auto">Super admin</Badge>
-        <Badge tone="success">Two-factor on</Badge>
+        <Badge tone="primary" className="ml-auto">{user?.staffRole === "ADMIN" ? "Admin" : user?.staffRole === "MODERATOR" ? "Moderator" : user?.staffRole === "CUSTOM" ? "Custom role" : "Owner"}</Badge>
       </Card>
       <Password />
       <Sessions />
-      <BackupCodes />
+      {twoFactor.data && <TwoFactor status={twoFactor.data} reload={() => void twoFactor.refetch()} />}
+      {twoFactor.isError && <Button variant="outline" onClick={() => void twoFactor.refetch()}>Retry loading two-factor settings</Button>}
+      {twoFactor.data?.enabled && <BackupCodes />}
     </div>
   )
 }

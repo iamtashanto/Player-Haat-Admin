@@ -6,6 +6,8 @@
  */
 export const PERMISSIONS = [
   'dashboard.view',
+  'traffic.view',
+  'staff.manage',
   'users.view',
   'users.suspend',
   'users.ban',

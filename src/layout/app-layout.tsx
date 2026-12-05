@@ -15,10 +15,11 @@ interface NavItem { to: string; label: string; icon: LucideIcon; permission: Per
 interface NavGroup { title: string; items: NavItem[] }
 
 const NAV: NavGroup[] = [
-  { title: 'Overview', items: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.view' }, { to: '/traffic', label: 'Website traffic', icon: Activity, permission: 'dashboard.view' }] },
+  { title: 'Overview', items: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.view' }, { to: '/traffic', label: 'Website traffic', icon: Activity, permission: 'traffic.view' }] },
   {
     title: 'People',
     items: [
+      { to: '/staff', label: 'Staff access', icon: Users, permission: 'staff.manage' },
       { to: '/users', label: 'Users', icon: Users, permission: 'users.view' },
       { to: '/profiles', label: 'Sport profiles', icon: Trophy, permission: 'profiles.view' },
       { to: '/recruiters', label: 'Recruiters', icon: Briefcase, permission: 'recruiters.view' },
